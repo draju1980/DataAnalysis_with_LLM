@@ -25,6 +25,12 @@ docker compose up -d
 until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "MongoDB ready"
 ```
 
+Then open a shell in the Python container. Every `python` command in this module runs at that prompt, which ends in `/app#`:
+
+```bash
+docker compose exec python_app bash
+```
+
 **2. Check the prerequisites** (Module 1)
 
 ```bash
@@ -524,7 +530,7 @@ No script writes this file. You write it yourself, in any text editor, using num
    - **Accuracy per prompt version:** the `accuracy` column, one row per run (`v1`, `v2`, …).
    - **Cost for 600 texts each way:** multiply each `per call` cost from Step 10 by 600. `m2` is the normal API, `m2-batch` the Batches API. For example, `$0.00040 per call` × 600 = `$0.24`.
 
-2. Write the file. Create the `notes` folder first:
+2. Write the file. Leave the container shell first with `exit`, because your notes and git live on your own machine. Then create the `notes` folder:
 
    ```bash
    mkdir -p notes

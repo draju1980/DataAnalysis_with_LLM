@@ -15,9 +15,14 @@ The capstone takes about two weeks. Run these three blocks at the start of **eve
 
 ```bash
 cd DataAnalysis_with_LLM
-source .venv/bin/activate
 docker compose up -d
 until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "MongoDB ready"
+```
+
+Then open a shell in the Python container. Every `python` command in the capstone runs at that prompt, which ends in `/app#`. Commands that start with `docker` or `git` run on your own machine: type `exit` first, or keep a second terminal window open for them as in Module 10.
+
+```bash
+docker compose exec python_app bash
 ```
 
 **2. Check the prerequisites** (all modules)

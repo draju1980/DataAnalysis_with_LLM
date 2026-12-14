@@ -25,6 +25,12 @@ docker compose up -d
 until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "MongoDB ready"
 ```
 
+Then open a shell in the Python container. Every `python` command in this module runs at that prompt, which ends in `/app#`. Commands that start with `docker` or `git` run on your own machine: type `exit` first.
+
+```bash
+docker compose exec python_app bash
+```
+
 **2. Check the prerequisites** (Module 1 only)
 
 ```bash
@@ -598,7 +604,7 @@ python m06_ask.py
 
 **What you're doing:** grading Claude against your answers and, where it's wrong, finding out why. You fix what Claude was given (column names, instructions), not the answer itself, so the fix helps every future question too.
 
-Put `notes/m06_answers.md` and `notes/m06_results.md` side by side. For each mismatch, read Claude's SQL to find the cause (wrong join, wrong date filter, misread column), then fix the **input**, not the answer: rename a confusing column in a clean view, or add a sentence to the `system` text in `ask_data()` explaining it.
+Put `notes/m06_answers.md` and `notes/m06_results.md` side by side. For each mismatch, read Claude's SQL to find the cause (wrong join, wrong date filter, misread column), then fix the **input**, not the answer: rename a confusing column in a clean view, or add a sentence to the `system` text in `ask_data()` explaining it. A common case: Claude adds up a total that no query returned; tell it to run a query for any total or difference it needs. (A sentence you add here will show up as a difference in the complete-file cross-check at the end of this page and in later modules. That's expected.)
 
 After each fix, ask all 10 questions again (this overwrites `notes/m06_results.md`):
 

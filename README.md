@@ -32,7 +32,7 @@ cd DataAnalysis_with_LLM
 docker compose up -d
 ```
 
-All Python dependencies (pandas, Pillow, ffmpeg, etc.) are included in the Docker container — no local Python setup needed.
+All Python dependencies (pandas, Pillow, ffmpeg, etc.) are included in the Docker container — no local Python setup needed. From Module 1 on, the `python` commands run inside that container: open a shell there with `docker compose exec python_app bash`, and type `exit` before running git.
 
 To stop for the day, stop MongoDB (or leave it running; your data stays):
 
@@ -117,7 +117,7 @@ Modules 0, 1 and 8–10 need no input files: they use what earlier modules store
 
 ## How the local database helps you learn faster
 
-Every module saves what Claude produces into MongoDB, so checking accuracy, comparing prompts or adding up cost takes one query. `docker compose down -v` resets it in seconds (then repeat Module 0 Steps 9–12).
+Every module saves what Claude produces into MongoDB, so checking accuracy, comparing prompts or adding up cost takes one query. `docker compose down -v` resets it in seconds (then repeat Module 0 Steps 7–10).
 
 | Module | Collection | What one query tells you |
 | --- | --- | --- |
@@ -156,9 +156,9 @@ There are no quizzes or grades. A module is complete when its **Done when** chec
 | Docker, MongoDB `mongodb-atlas-local` (includes mongosh), pymongo | Local database with full-text search | Module 0 |
 | Pillow | Resizing images | Module 3 |
 | pypdf | Counting, splitting and reading PDF pages | Module 4 |
-| faster-whisper, imageio-ffmpeg | Transcription and video frames (the one non-Claude model); ffmpeg comes from pip | Module 5 |
+| faster-whisper, ffmpeg | Transcription and video frames (Whisper is the one non-Claude model); both are installed in the course container | Module 5 |
 | pandas, DuckDB, openpyxl, pyarrow | Tabular files and SQL on files | Module 6 |
-| grep, jq | Pre-filtering logs | Module 7 |
+| grep, head, wc | Pre-filtering and counting log lines | Module 7 |
 
 ## Progress checklist
 

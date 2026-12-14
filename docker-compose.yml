@@ -1,16 +1,16 @@
-version: '3.8'
-
 services:
   mongodb:
     image: mongodb/mongodb-atlas-local:latest
     container_name: mongodb
+    hostname: mongodb
     ports:
       - "27017:27017"
     environment:
-      MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGODB_INITDB_ROOT_USERNAME: admin
+      MONGODB_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
     volumes:
       - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
     healthcheck:
       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
       interval: 10s
@@ -43,6 +43,7 @@ services:
 
 volumes:
   mongodb_data:
+  mongodb_config:
 
 networks:
   course_network:

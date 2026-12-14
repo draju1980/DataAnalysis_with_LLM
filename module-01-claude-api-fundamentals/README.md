@@ -26,6 +26,12 @@ docker compose up -d
 until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "MongoDB ready"
 ```
 
+Then open a shell in the Python container. Every `python` command in this module runs at that prompt, which ends in `/app#`:
+
+```bash
+docker compose exec python_app bash
+```
+
 **2. Check the prerequisites** (Module 0)
 
 ```bash
@@ -530,6 +536,12 @@ An **aggregation pipeline** is a list of stages; each stage transforms the docum
 
 **What you're doing:** saving the shared library and this module's scripts to your fork on GitHub. `.env` and `data/` stay out because `.gitignore` excludes them.
 
+Leave the container shell first, because git runs on your own machine:
+
+```bash
+exit
+```
+
 Stage the files:
 
 ```bash
@@ -550,7 +562,7 @@ Push to your fork:
 git push
 ```
 
-**Check:** ends with a line like `main -> main` (your default branch name) and no error.
+**Check:** ends with a line like `master -> master` (your default branch name) and no error.
 
 Run the check:
 

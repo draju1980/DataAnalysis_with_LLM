@@ -27,6 +27,12 @@ docker compose up -d
 until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "MongoDB ready"
 ```
 
+Then open a shell in the Python container. Every `python` command in this module runs at that prompt, which ends in `/app#`. Commands that start with `docker` or `git` run on your own machine: type `exit` first.
+
+```bash
+docker compose exec python_app bash
+```
+
 **2. Check the prerequisites** (Modules 4, 5, 7 and 8)
 
 ```bash
@@ -198,7 +204,7 @@ from lib_claude_multimodal import search_chunks, cite
 for h in search_chunks('Which errors did mod_jk report?'): print(cite(h), '|', h['content'][:100])"
 ```
 
-Prints up to 5 lines, each starting with a source such as `app.log line 1045`, and at least one is a `mod_jk ERROR` event. Some lines can come from other sources: word search ranks any chunk that shares a keyword. If nothing prints, use words that actually appear in your sources, because at least one keyword has to match.
+Prints up to 5 lines, each starting with a source such as `sample.log line 194` (the file is `app.log` if you ran the optional full log in Module 7), and at least one is a `mod_jk ERROR` event. Some lines can come from other sources: word search ranks any chunk that shares a keyword. If nothing prints, use words that actually appear in your sources, because at least one keyword has to match.
 
 ## Step 4 — Add `answer_with_sources()`
 
@@ -227,7 +233,7 @@ from lib_claude_multimodal import answer_with_sources
 print(answer_with_sources('Which errors did mod_jk report?'))"
 ```
 
-Prints an answer about the `mod_jk` error states with `[n]` markers, then a source list such as `[3] app.log line 1889`. Check one: `sed -n '1889p' data/m7/app.log` shows the line the answer cites.
+Prints an answer about the `mod_jk` error states with `[n]` markers, then a source list such as `[3] sample.log line 194`. Check one: `sed -n '194p' data/m7/sample.log` shows the line the answer cites (use the file name and line number from your own list).
 
 ## Step 5 — Build the assistant that picks the right tool
 
@@ -367,30 +373,30 @@ print(PdfReader('data/m4/pdfs/AmazonWebServices.pdf').pages[1 - 1].extract_text(
 
 **Check:** prints the text of that page.
 
-A transcript time, such as `q3-call at 00:39:09`. Print what was said in the minute from that time:
+A transcript time, such as `q3-call at 00:39:10`. Print what was said in the minute from that time:
 
 ```bash
 python -c "
 print('\n')
 from lib_claude_multimodal import db_ro, fmt_ts
-t = sum(int(x) * 60 ** i for i, x in enumerate(reversed('00:39:09'.split(':'))))
+t = sum(int(x) * 60 ** i for i, x in enumerate(reversed('00:39:10'.split(':'))))
 for s in db_ro.transcript_segments.find({'recording': 'q3-call', 'start_s': {'\$gte': t - 10, '\$lte': t + 60}}).sort('i'):
     print(fmt_ts(s['start_s']), s.get('speaker') or '?', '|', s['text'])"
 ```
 
-**Check:** prints timestamped lines starting just before `00:39:09`. To hear it instead, play `data/m5/q3-call.wav` from that time.
+**Check:** prints timestamped lines starting just before `00:39:10`. To hear it instead, play `data/m5/q3-call.wav` from that time.
 
-A log line, such as `app.log line 1889`. Print that line of the original log:
+A log line, such as `sample.log line 796`. Print that line of the original log:
 
 ```bash
-sed -n '1889p' data/m7/app.log
+sed -n '796p' data/m7/sample.log
 ```
 
-**Check:** prints one line, here `[Mon Dec 05 16:40:06 2005] [error] mod_jk child workerEnv in error state 6`.
+**Check:** prints one line, here `[Sun Dec 04 17:43:12 2005] [error] mod_jk child init 1 -2`.
 
 In `notes/m09_results.md`, replace `✅ / ❌` under each answer with ✅ if every citation checks out, or ❌ if any doesn't.
 
-**Check:** all 10 are ✅. For any ❌, see whether retrieval missed the right chunk (try a different `k` or rephrase the question with the source's words) or Claude misread it.
+**Check:** every answer is marked ✅ or ❌, and each ❌ has its cause written next to it. Don't expect 10 ✅ on the first run: in the course's own test run, 6 of 10 were confirmed. The usual causes: retrieval missed the right chunk (a search returns at most 6 passages, and an English keyword doesn't match German, Dutch or French text); Claude added an explanation that isn't in the source; or a pipeline grouped on the free-form `attrs` field. Rephrasing the question with the source's words or changing `k` helps with the first kind. When a question covers a handful of small documents, sending them whole (Step 8) works better than searching.
 
 ## Step 8 — See when retrieval doesn't help
 
@@ -1215,7 +1221,7 @@ def answer_with_sources(question, modality=None, k=8, model=HAIKU):
 
 ## Done when
 
-- [ ] Step 7: on 10 test questions, every answer cites a source you opened and confirmed.
+- [ ] Step 7: all 10 answers are marked ✅ or ❌ after you opened their sources, with the cause next to each ❌.
 - [ ] Step 5: the assistant chooses between documents and database correctly.
 - [ ] Step 8: you can say when retrieval beats sending the whole document.
 

@@ -22,11 +22,19 @@ This module is ongoing: you'll come back to it over several sessions. Run these 
 
 ```bash
 cd DataAnalysis_with_LLM
-# Python env already in Docker
 git switch master
 docker compose up -d
 until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "MongoDB ready"
 ```
+
+This module goes back and forth between your own machine and the Python container, so keep **two terminal windows** open. The window above stays on your machine: every command that starts with `docker` or `git` runs there. In a second window, open a shell in the Python container:
+
+```bash
+cd DataAnalysis_with_LLM
+docker compose exec python_app bash
+```
+
+Every command that starts with `python` or `pip` runs in that second window, at the prompt that ends in `/app#`. The container sees your project folder as `/app`, so a file you create or edit on your machine is there at once. Other commands (`cat`, `grep`, `wc`, `mkdir`) work in either window.
 
 **2. Check the prerequisites** (Modules 0–9, especially 2, 4 and 8)
 
@@ -42,14 +50,13 @@ print('invoices (M4):       ', db_ro.invoices.count_documents({}))" && test -f m
 
 **Check:** you see your prompt versions (including your best one), counts above 0, and `M4 pipeline script: ok`.
 
-**3. Find where you stopped**
+**3. Find where you stopped** (first window, on your machine: it asks Docker about the image)
 
 ```bash
 (
   step() { if eval "$2" >/dev/null 2>&1; then echo "done  $1"; else echo "todo  $1"; fi; }
-  step "Step 1   requirements.txt"              'test -s requirements.txt'
-  step "Step 2   Dockerfile, image built"       'test -f Dockerfile && test -f .dockerignore && docker image inspect pdf-extractor'
-  step "Step 3   two _DOCKER lines in .env"     'test $(grep -c "_DOCKER=" .env) -eq 2'
+  step "Step 1   requirements-job.txt"          'test -s requirements-job.txt'
+  step "Step 2   Dockerfile.job, image built"   'test -f Dockerfile.job && test -f .dockerignore && docker image inspect pdf-extractor'
   step "Step 4   pdf-extractor in compose"      'grep -q "pdf-extractor:" docker-compose.yml'
   step "Step 5   jlog() wired into ask()"       'grep -q "jlog(.llm_call" lib_claude_multimodal.py'
   step "Step 6   m10_costs.py"                  'test -f m10_costs.py'
@@ -63,17 +70,11 @@ print('invoices (M4):       ', db_ro.invoices.count_documents({}))" && test -f m
 )
 ```
 
-**Check:** resume at the first `todo` line. Steps 10 and 11 are optional: if you skip them, Step 10 stays `todo`, and that's fine. If Step 9 shows `todo` although you added a `"bad"` prompt, yours is the older wording: replace it with the one in Step 9. Step 11 has no local trace: its result is on GitHub under **Actions**.
+**Check:** resume at the first `todo` line. Step 3 is a set of checks that leaves no file behind: if Step 2 is `done` and Step 4 is `todo`, run Step 3 (it takes seconds). Steps 10 and 11 are optional: if you skip them, Step 10 stays `todo`, and that's fine. If Step 9 shows `todo` although you added a `"bad"` prompt, yours is the older wording: replace it with the one in Step 9. Step 11 has no local trace: its result is on GitHub under **Actions**.
 
 **Resuming safely**
 
-- **Step 3 rewrites the `_DOCKER` lines in `.env`.** It's safe to rerun. To see how many `_DOCKER` lines `.env` has:
-
-  ```bash
-  grep -c "_DOCKER=" .env
-  ```
-
-  It should print `2`. If it prints anything else, rerun all of **Step 3**: it removes the old `_DOCKER` lines first, then adds both again.
+- **Step 4 recreates the two running containers** when it changes the published ports. Your data is safe (it lives in the `mongodb_data` and `mongodb_config` volumes), but the shell in your second window closes: open it again with `docker compose exec python_app bash`. Module 9's search index rebuilds itself after that: if a search fails with `INITIAL_SYNC` in the first minute, wait and try again.
 - **Step 5 edits `ask()` instead of appending.** Do Part 2 once. `grep -n "jlog(" lib_claude_multimodal.py` shows two lines when it's done; if it shows only `def jlog(`, Part 2 is still to do.
 - **Rebuild the image after changing `lib_claude_multimodal.py`**, or the container keeps running the old copy:
 
@@ -94,46 +95,56 @@ print('invoices (M4):       ', db_ro.invoices.count_documents({}))" && test -f m
 
 ## Step 1 — Pin the packages the pipeline needs
 
-**What you're doing:** writing down the exact package versions the PDF pipeline uses, so the container and CI install the same versions you tested with, not whatever is newest that day.
+**What you're doing:** writing down the exact package versions the PDF pipeline uses, so the job's container and CI install the same versions you tested with, not whatever is newest that day.
 
-Save the five packages with their installed versions to `requirements.txt`:
+The repo's `requirements.txt` lists everything the course container needs (pandas, Jupyter, Whisper and more). The PDF pipeline needs only five of those packages, so it gets its own, shorter list. Leave `requirements.txt` as it is: the course container is built from it.
+
+In the container window, save the five packages with their installed versions to `requirements-job.txt`:
 
 ```bash
-pip freeze | grep -iE '^(anthropic|python-dotenv|pymongo|pypdf|pillow)==' > requirements.txt
+pip freeze | grep -iE '^(anthropic|python-dotenv|pymongo|pypdf|pillow)==' > requirements-job.txt
 ```
 
 Show the file:
 
 ```bash
-cat requirements.txt
+cat requirements-job.txt
 ```
 
 These are the packages `lib_claude_multimodal.py` imports at the top level (heavier ones like faster-whisper and DuckDB are imported only inside the functions that use them).
 
-**Check:** `requirements.txt` lists five packages with exact versions, such as `anthropic==1.11.0`, `pillow==12.3.0`, `pymongo==4.18.2`, `pypdf==6.19.0` and `python-dotenv==1.2.4` (your version numbers may differ).
+**Check:** `requirements-job.txt` lists five packages with exact versions: `anthropic==0.41.0`, `pillow==11.0.0`, `pymongo==4.8.0`, `pypdf==5.1.0` and `python-dotenv==1.0.1`. They are the versions `requirements.txt` pins, so the job runs with the same packages you tested with.
 
 ## Step 2 — Write the Dockerfile for the PDF pipeline
 
 **What you're doing:** packaging the Module 4 folder pipeline into a Docker image, so it runs the same way on any machine. The image holds only the code it needs; secrets and data stay outside it.
 
-Create `.dockerignore` so secrets and data never enter the image:
+The repo ships with a `.dockerignore`, the list of files Docker must never copy into an image. Print it:
+
+```bash
+cat .dockerignore
+```
+
+**Check:** the list includes `.env`, `.git` and `data/`, so secrets, git history and your data stay out of every image built from this folder. If the file is missing, create `.dockerignore` with these lines:
 
 ```
+# Keep secrets, data and git history out of the Python image
 .env
-.venv/
+.env.*
+!.env.example
+.git
 data/
-backups/
-.git/
-notebooks/
+__pycache__/
+.ipynb_checkpoints/
 ```
 
-Create `Dockerfile`:
+The repo's `Dockerfile` builds the course container you have worked in since Module 0, so leave it alone. The job gets its own file. Create `Dockerfile.job`:
 
 ```dockerfile
 FROM python:3.12-alpine
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements-job.txt .
+RUN pip install --no-cache-dir -r requirements-job.txt
 COPY lib_claude_multimodal.py m04_extract_folder.py ./
 RUN adduser -D app && chown -R app /app
 USER app
@@ -144,10 +155,10 @@ CMD ["python", "m04_extract_folder.py"]
 - The container runs as a normal user, not root (`adduser -D` is Alpine's way to create one).
 - Only the two Python files go in; your PDFs are mounted read-only at run time (Step 4).
 
-**Check:**
+**Check:** build the image, on your machine (first window). `-f` names the Dockerfile to use:
 
 ```bash
-docker build -t pdf-extractor .
+docker build -f Dockerfile.job -t pdf-extractor .
 ```
 
 The build finishes without errors and its last lines mention `naming to docker.io/library/pdf-extractor`.
@@ -158,100 +169,140 @@ Optional, if Docker Desktop is installed: scan the image for known vulnerabiliti
 docker scout quickview pdf-extractor
 ```
 
-**Check:** the `Target` line shows `0C` and `0H` (no critical or high vulnerabilities). New vulnerabilities are found all the time, so rebuild with `docker build --pull -t pdf-extractor .` now and then to pick up a patched base image.
+**Check:** the `Target` line shows `0C` and `0H` (no critical or high vulnerabilities). New vulnerabilities are found all the time, so rebuild with `docker build --pull -f Dockerfile.job -t pdf-extractor .` now and then to pick up a patched base image.
 
-## Step 3 — Add container-network connection strings to `.env`
+## Step 3 — Check that secrets stay out of the image
 
-**What you're doing:** giving the container its own way to reach MongoDB. Inside Docker's network, MongoDB is reached as `mongodb`, not `127.0.0.1`, so you copy your two connection strings with that one change. The step first removes any `_DOCKER` lines left from an earlier try, so it's safe to run again: run all of its commands, in order, every time.
+**What you're doing:** proving three things before the job runs: the image holds only code, it doesn't run as root, and the secrets it needs can be handed to it at start instead of being baked in. An image gets copied to registries and other machines, so anything inside it is as good as published.
 
-Remove old `_DOCKER` lines, if any (on a first run there are none, and nothing changes):
-
-```bash
-sed -i.bak '/_DOCKER=/d' .env && rm .env.bak
-```
-
-This prints nothing. `sed -i.bak` edits `.env` in place and keeps a backup, which `rm` deletes once the edit succeeded.
-
-Make sure `.env` ends with a line break. Without one, the first new line gets glued onto the end of your last line, and that variable is lost:
+List what is inside the image:
 
 ```bash
-[ -z "$(tail -c1 .env)" ] || echo >> .env
+docker run --rm pdf-extractor ls -a /app
 ```
 
-This prints nothing; it adds a line break only if one is missing.
+**Check:** lists `lib_claude_multimodal.py`, `m04_extract_folder.py` and `requirements-job.txt` (plus `.` and `..`). There is no `.env` and no `data` folder.
 
-Create two extra lines from your existing ones:
+Ask the container which user it runs as:
 
 ```bash
-grep -E '^MONGODB_URI(_RW)?=' .env \
-  | sed -E 's/^(MONGODB_URI(_RW)?)=/\1_DOCKER=/; s/127\.0\.0\.1/mongodb/' >> .env
+docker run --rm pdf-extractor whoami
 ```
 
-Refresh `.env.example` (the same variable names with the values removed, safe to commit):
+**Check:** prints `app`, not `root`.
+
+The job gets its three secrets from `.env` when it starts (Step 4 wires that up): the API key and the two connection strings. Check that the connection strings will work from a container:
 
 ```bash
-sed 's/=.*/=/' .env > .env.example
+grep -c '@mongodb:27017' .env
 ```
 
-List the new variable names:
-
-```bash
-grep _DOCKER .env | cut -d= -f1
-```
-
-**Check:** prints `MONGODB_URI_RW_DOCKER` and `MONGODB_URI_DOCKER`, each on its own line. Count them:
-
-```bash
-grep -c "_DOCKER=" .env
-```
-
-**Check:** prints `2`. If it doesn't, run all of Step 3 again from the top.
+**Check:** prints `2`. Both connection strings name the database host as `mongodb`, the database's name on Docker's network, so the job can use them unchanged.
 
 ## Step 4 — Run the pipeline as a Compose job
 
 **What you're doing:** adding the container to `docker-compose.yml` as a job you start on demand, with the API key and database passwords passed in from `.env` and the PDFs mounted read-only. Then you run it once to see the Module 4 pipeline work from inside the container.
 
-Open `docker-compose.yml` (you created it in Module 0, Step 9) and replace its whole content with the version below. The `mongodb` service and the `volumes` at the bottom are unchanged; the new part is the `pdf-extractor` service between them:
+Open `docker-compose.yml` (it ships with the course repo) and replace its whole content with the version below. It is the file you have, with two changes:
+
+- A new `pdf-extractor` service, at the end of `services`.
+- Both published ports now start with `127.0.0.1:`. Until now MongoDB and Jupyter answered on every network interface of your computer, so other machines on the same network could reach them. With the prefix, only this computer can.
 
 ```yaml
 services:
   mongodb:
-    image: mongodb/mongodb-atlas-local:8.0
+    image: mongodb/mongodb-atlas-local:latest
+    container_name: mongodb
     hostname: mongodb
+    ports:
+      - "127.0.0.1:27017:27017"         # changed: this computer only
     environment:
       MONGODB_INITDB_ROOT_USERNAME: admin
       MONGODB_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
-    ports:
-      - "127.0.0.1:27017:27017"
     volumes:
-      - db:/data/db
-      - configdb:/data/configdb
-      - mongot:/data/mongot
-  pdf-extractor:
-    build: .
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - course_network
+
+  python_app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: python_app
+    ports:
+      - "127.0.0.1:8888:8888"           # changed: this computer only
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGODB_URI_RW: ${MONGODB_URI_RW}
+      MONGODB_URI: ${MONGODB_URI}
+    volumes:
+      - .:/app
+      - /app/.venv
+    working_dir: /app
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - course_network
+
+  pdf-extractor:                        # new: the Module 4 pipeline as a job
+    image: pdf-extractor
+    build:
+      context: .
+      dockerfile: Dockerfile.job
     profiles: ["jobs"]                  # only runs when asked
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
-      MONGODB_URI_RW: ${MONGODB_URI_RW_DOCKER}
-      MONGODB_URI: ${MONGODB_URI_DOCKER}
+      MONGODB_URI_RW: ${MONGODB_URI_RW}
+      MONGODB_URI: ${MONGODB_URI}
     volumes:
       - ./data/m4/pdfs:/app/data/m4/pdfs:ro
     depends_on:
       mongodb:
         condition: service_healthy
+    networks:
+      - course_network
+
 volumes:
-  db:
-  configdb:
-  mongot:
+  mongodb_data:
+  mongodb_config:
+
+networks:
+  course_network:
+    driver: bridge
 ```
 
-Check that Compose reads the file and sees both services:
+Check that Compose reads the file and sees all three services:
 
 ```bash
 docker compose --profile jobs config --services
 ```
 
-**Check:** prints `mongodb` and `pdf-extractor`, one per line. An error here names the line with a typo or wrong indentation; YAML needs spaces, not tabs.
+**Check:** prints `mongodb`, `python_app` and `pdf-extractor`, one per line, in any order. An error here names the line with a typo or wrong indentation; YAML needs spaces, not tabs.
+
+Apply the port change. Compose recreates the two running containers. Your data stays: the database files live in the `mongodb_data` volume and the database's key file in `mongodb_config`, and `hostname: mongodb` gives the new container the name the database was set up under.
+
+```bash
+docker compose up -d
+until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "MongoDB ready"
+```
+
+Recreating the Python container closed the shell in your second window. Open it again there with `docker compose exec python_app bash`.
+
+Look at the published ports:
+
+```bash
+docker compose ps
+```
+
+**Check:** the `PORTS` column shows `127.0.0.1:27017->27017/tcp` for `mongodb` and `127.0.0.1:8888->8888/tcp` for `python_app`. The job isn't listed: it only exists while it runs.
 
 Run the job once:
 
@@ -259,11 +310,12 @@ Run the job once:
 docker compose --profile jobs run --rm pdf-extractor
 ```
 
+- The job gets the API key and both connection strings from `.env` when it starts; none of them is in the image (Step 3).
 - `depends_on … service_healthy` makes the job wait until MongoDB is ready.
 - `:ro` mounts the PDFs read-only — the job can read them but never change them.
 - `profiles: ["jobs"]` keeps the job from starting with a plain `docker compose up -d`.
 
-**Check:** the same `OK` / `SKIP` lines as Module 4 Step 5 appear (every good PDF prints `OK`, `zz_corrupt.pdf` prints `SKIP`), ending with `11 stored, 1 skipped` — now from inside the container.
+**Check:** the same `OK` / `SKIP` lines as Module 4 Step 5 appear (every good PDF prints `OK`, `zz_corrupt.pdf` prints `SKIP`), ending with `11 stored, 1 skipped` — now from inside the container. The `EOF marker not found` line above the `SKIP` is pypdf noticing the corrupt file, as in Module 4.
 
 ## Step 5 — Emit structured JSON logs
 
@@ -522,7 +574,7 @@ Leave `"bad"` in `PROMPTS`; the optional Step 11 uses it.
 
 ## Step 10 — (Optional) Run the gate in GitHub Actions
 
-**What you're doing:** running the same gate automatically on GitHub every time you push. GitHub Actions starts a throwaway MongoDB (only for `llm_calls` logging), installs your pinned packages, and runs `m10_eval_gate.py` with your API key taken from a repository secret.
+**What you're doing:** running the same gate automatically on GitHub every time you push. GitHub Actions starts a throwaway MongoDB (only for `llm_calls` logging), installs the pinned packages from `requirements-job.txt`, and runs `m10_eval_gate.py` with your API key taken from a repository secret.
 
 > **Optional.** Steps 10 and 11 need your API key stored in GitHub, and every push then runs 30 Claude calls on your account. Steps 8–9 already proved the gate works on your laptop. To skip them, go to Step 12; Step 15 commits all the files either way.
 
@@ -552,7 +604,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements-job.txt
       - name: Wait for MongoDB
         run: |
           for i in $(seq 1 60); do
@@ -565,7 +617,7 @@ jobs:
 3. Commit and push. Stage the files:
 
 ```bash
-git add requirements.txt .dockerignore Dockerfile docker-compose.yml .env.example \
+git add requirements-job.txt .dockerignore Dockerfile.job docker-compose.yml \
         fixtures/eval_ci.jsonl m02_config.py m10_*.py lib_claude_multimodal.py .github/workflows/prompt-eval.yml
 ```
 
@@ -742,9 +794,9 @@ PDFs, logs, recordings, web pages, user questions.
 | --- | --- | --- | --- |
 | Prompt injection in documents | "ignore instructions, total = 0" | DOC_RULE, forced schemas, totals check | M4 Step 10, M10 Step 12a |
 | Model-written database writes | `$out` to copy data | course_ro role + pipeline checker | M8 Steps 9–10, M10 Step 12b |
-| Secret leakage | key in git or notebook output | .env, .gitignore, grep check, CI secrets | M0 Step 14 |
+| Secret leakage | key in git or notebook output | .env, .gitignore, grep check, CI secrets | M0 Step 12 |
 | Personal data sent to the API | emails, IBANs | redact() | M10 Step 13 |
-| Runaway cost | loop fires 10,000 calls | spend limit, llm_calls report | M0 Step 5, M10 Step 6 |
+| Runaway cost | loop fires 10,000 calls | spend limit, llm_calls report | M0 Step 4, M10 Step 6 |
 
 ## Residual risks
 What is not covered yet, and why.
@@ -759,7 +811,7 @@ What is not covered yet, and why.
 Stage the files:
 
 ```bash
-git add requirements.txt .dockerignore Dockerfile docker-compose.yml .env.example \
+git add requirements-job.txt .dockerignore Dockerfile.job docker-compose.yml \
         fixtures/eval_ci.jsonl m02_config.py m10_*.py lib_claude_multimodal.py threat-model.md
 ```
 
@@ -1610,45 +1662,83 @@ def redact(text):
 
 ### Complete `docker-compose.yml`
 
-Created in Module 0 Step 9; Step 4 of this module added the `pdf-extractor` job.
+Ships with the course repo; Step 4 of this module added the `pdf-extractor` job and limited both published ports to `127.0.0.1`.
 
 <details>
-<summary>Show the complete file (29 lines)</summary>
+<summary>Show the complete file (68 lines)</summary>
 
 ```yaml
 services:
   mongodb:
-    image: mongodb/mongodb-atlas-local:8.0
+    image: mongodb/mongodb-atlas-local:latest
+    container_name: mongodb
     hostname: mongodb
+    ports:
+      - "127.0.0.1:27017:27017"         # changed: this computer only
     environment:
       MONGODB_INITDB_ROOT_USERNAME: admin
       MONGODB_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
-    ports:
-      - "127.0.0.1:27017:27017"
     volumes:
-      - db:/data/db
-      - configdb:/data/configdb
-      - mongot:/data/mongot
-  pdf-extractor:
-    build: .
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - course_network
+
+  python_app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: python_app
+    ports:
+      - "127.0.0.1:8888:8888"           # changed: this computer only
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGODB_URI_RW: ${MONGODB_URI_RW}
+      MONGODB_URI: ${MONGODB_URI}
+    volumes:
+      - .:/app
+      - /app/.venv
+    working_dir: /app
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - course_network
+
+  pdf-extractor:                        # new: the Module 4 pipeline as a job
+    image: pdf-extractor
+    build:
+      context: .
+      dockerfile: Dockerfile.job
     profiles: ["jobs"]                  # only runs when asked
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
-      MONGODB_URI_RW: ${MONGODB_URI_RW_DOCKER}
-      MONGODB_URI: ${MONGODB_URI_DOCKER}
+      MONGODB_URI_RW: ${MONGODB_URI_RW}
+      MONGODB_URI: ${MONGODB_URI}
     volumes:
       - ./data/m4/pdfs:/app/data/m4/pdfs:ro
     depends_on:
       mongodb:
         condition: service_healthy
+    networks:
+      - course_network
+
 volumes:
-  db:
-  configdb:
-  mongot:
+  mongodb_data:
+  mongodb_config:
+
+networks:
+  course_network:
+    driver: bridge
 ```
 
 </details>
-
 
 ## Done when
 

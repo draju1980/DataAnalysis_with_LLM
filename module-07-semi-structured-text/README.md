@@ -26,6 +26,12 @@ docker compose up -d
 until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "MongoDB ready"
 ```
 
+Then open a shell in the Python container. Every `python` command in this module runs at that prompt, which ends in `/app#`. Commands that start with `docker` or `git` run on your own machine: type `exit` first.
+
+```bash
+docker compose exec python_app bash
+```
+
 **2. Check the prerequisites** (Modules 1, 4 and 6)
 
 ```bash
@@ -344,7 +350,7 @@ def ask_text_file(path, question, *, model=HAIKU, max_chars=200_000):
     return text_of(ask(prompt, system=DOC_RULE, model=model, max_tokens=512, module="m7"))
 ```
 
-Try it on the Compose file you wrote in Module 0:
+Try it on the project's Compose file, `docker-compose.yml`:
 
 ```bash
 python -c "
@@ -353,7 +359,7 @@ from lib_claude_multimodal import ask_text_file
 print(ask_text_file('docker-compose.yml', 'Which ports are published, on which host interface, and which data is persisted?'))"
 ```
 
-**Check:** the answer says port 27017 is published on 127.0.0.1 only and names the three volumes: `db`, `configdb` and `mongot`.
+**Check:** the answer says ports 27017 (MongoDB) and 8888 (Jupyter) are published on all host interfaces, because neither has a `127.0.0.1:` prefix, and that the database is persisted in two named volumes, `mongodb_data` and `mongodb_config`. (Module 10 restricts the MongoDB port to `127.0.0.1`.)
 
 ## Step 10 — Run the full log (optional) and commit
 

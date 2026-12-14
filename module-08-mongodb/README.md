@@ -27,6 +27,12 @@ docker compose up -d
 until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "MongoDB ready"
 ```
 
+Then open a shell in the Python container. Every `python` command in this module runs at that prompt, which ends in `/app#`. Commands that start with `docker` or `git` run on your own machine: type `exit` first.
+
+```bash
+docker compose exec python_app bash
+```
+
 **2. Check the prerequisites** (Modules 1–7)
 
 ```bash
@@ -63,7 +69,7 @@ print('missing collections:', [c for c in want if c not in have] or 'none')"
 - Everything in this module reads; nothing you rerun changes your data. Each `ask_mongo()` call does cost API tokens.
 - Step 6 can span sessions: edit `QUESTIONS` in `m08_my_answers.py` and rerun it. Each run rewrites `data/m8/questions.txt` and `notes/m08_answers.md`.
 - `m08_ask.py` asks all 10 questions again and overwrites `notes/m08_results.md`. That's what Step 8 wants after each fix.
-- If `python m08_inventory.py` (the script you create in Step 1) ever shows an `error_archive` collection, a write got through: stop and recheck Module 0 Step 12 before going on.
+- If `python m08_inventory.py` (the script you create in Step 1) ever shows an `error_archive` collection, a write got through: stop and recheck Module 0 Steps 9–10 (the two database users) before going on.
 - Not sure your `lib_claude_multimodal.py` is right after a break? Compare it with the [complete file for this module](#complete-lib_claude_multimodalpy-after-module-8) at the end of the page.
 - **To stop for the day**, stop MongoDB (or leave it running; your data stays):
 
@@ -438,13 +444,13 @@ cat notes/m08_results.md
 
 **Check:** both files have sections `## 1.` to `## 10.` with the same questions, so you can compare them one by one.
 
-For each mismatch, read Claude's pipeline. Common causes: a date written as a plain string, a field name guessed wrong, a `$lookup` on the wrong key. Fix the **input** — usually a clearer line in `COLLECTION_NOTES` in `lib_claude_multimodal.py` — then rerun Step 7:
+For each mismatch, read Claude's pipeline. Common causes: a date written as a plain string, a field name or a value guessed wrong (`"Module 4"` where the data says `m4`), a `$lookup` on the wrong key, or a total Claude added up itself instead of querying (check its arithmetic: it is often wrong). Fix the **input** — usually a clearer line in `COLLECTION_NOTES` in `lib_claude_multimodal.py` — then rerun Step 7:
 
 ```bash
 python m08_ask.py
 ```
 
-**Check:** after the rerun, all 10 answers in `notes/m08_results.md` match yours.
+**Check:** after the rerun, all 10 answers in `notes/m08_results.md` match yours. Compare all 10 again each time, not only the ones you fixed: Claude writes new pipelines on every run, so an answer that was right can change. Two kinds of difference are not errors. When several items tie (questions 3 and 9 often do), Claude's five can differ from yours, so compare the counts. And question 10 includes this module's own `m8` calls, which grow with every run. Lines you change in `COLLECTION_NOTES` or the system text will also show up in the complete-file cross-check at the end of this page; that's expected.
 
 ## Step 9 — Guardrail test 1: the checker rejects a write request
 
@@ -519,7 +525,7 @@ Push:
 git push
 ```
 
-**Check:** ends with a line such as `abc1234..def5678  main -> main` (your branch name may differ).
+**Check:** ends with a line such as `abc1234..def5678  master -> master` (your branch name may differ).
 
 ## Complete `lib_claude_multimodal.py` after Module 8
 

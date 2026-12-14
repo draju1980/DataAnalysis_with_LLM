@@ -137,7 +137,8 @@ Thumbs.db
 .env.local
 .env.*.local
 
-# Claude Code
-.claude/projects/
-.claude/memory/
-.claude/autoharness/
+# Claude Code: local settings, skills and caches, in the repo root or in any folder
+.claude/
+
+# Course data: input files and downloads (never committed)
+data/

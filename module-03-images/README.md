@@ -25,6 +25,12 @@ docker compose up -d
 until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "MongoDB ready"
 ```
 
+Then open a shell in the Python container. Every `python` command in this module runs at that prompt, which ends in `/app#`:
+
+```bash
+docker compose exec python_app bash
+```
+
 **2. Check the prerequisites** (Modules 1–2)
 
 ```bash
@@ -472,7 +478,7 @@ a, b = sorted(Path('data/m3/charts').iterdir())[:2]
 print(ask_image([a, b], 'The first image is chart A, the second chart B. What changed between them?'))"
 ```
 
-**Check:** the answer refers to both charts by A and B. For the course sample, A is `chart01.png` (a bar chart of units sold) and B is `chart02.png` (a line chart of revenue and costs).
+**Check:** the answer refers to both charts, as A and B or as Chart 1 and Chart 2. For the course sample, A is `chart01.png` (a bar chart of units sold) and B is `chart02.png` (a line chart of revenue and costs).
 
 ## Step 11 — Read text from a screenshot (OCR)
 
@@ -495,11 +501,17 @@ from lib_claude_multimodal import ask_image
 print(ask_image('data/m3/screenshot.png', 'Transcribe all text in this image exactly, preserving line breaks.'))"
 ```
 
-**Check:** prints the text of the image. For the Tesseract sample that's 13 lines, starting `The (quick) [brown] {fox} jumps!` and ending `salta sobre o cão preguiçoso.` Compare the output to the image line by line and note any misread characters, especially accents, quotation marks (`„schnelle”`, `«rapide»`) and symbols like `$43,456.78`.
+**Check:** prints the text of the image. For the Tesseract sample that's 12 lines, starting `The (quick) [brown] {fox} jumps!` and ending `salta sobre o cão preguiçoso.` Compare the output to the image line by line and note any misread characters, especially accents, quotation marks (`„schnelle”`, `«rapide»`) and symbols like `$43,456.78`.
 
 ## Step 12 — Decide what can run unattended, and commit
 
 **What you're doing:** writing down which image tasks you'd trust Claude to do alone and which need a person to check, using the error numbers from Step 9 as evidence. Then you save your work to git.
+
+Leave the container shell first, because your notes and git live on your own machine:
+
+```bash
+exit
+```
 
 Create `notes/m03_decision.md` answering, with your Step 9 numbers: which image tasks you'd run without a human check (e.g. titles, printed text, labeled values) and which need review (e.g. values estimated from bar heights).
 

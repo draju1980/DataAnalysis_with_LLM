@@ -1,0 +1,8 @@
+# Keep secrets, data and git history out of the Python image
+.env
+.env.*
+!.env.example
+.git
+data/
+__pycache__/
+.ipynb_checkpoints/

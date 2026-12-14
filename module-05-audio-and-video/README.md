@@ -27,13 +27,6 @@ Go to the project folder:
 cd DataAnalysis_with_LLM
 ```
 
-Activate the Python environment:
-
-```bash
-```
-
-**Check:** your prompt now starts with `(.venv)`.
-
 Start MongoDB:
 
 ```bash
@@ -47,6 +40,12 @@ until docker compose ps mongodb | grep -q "(healthy)"; do sleep 3; done; echo "M
 ```
 
 **Check:** prints `MongoDB ready`, usually within 30 seconds.
+
+Then open a shell in the Python container. Every `python` command in this module runs at that prompt, which ends in `/app#`. Commands that start with `docker` or `git` run on your own machine: type `exit` first.
+
+```bash
+docker compose exec python_app bash
+```
 
 **2. Check the prerequisites** (Modules 1–4)
 
@@ -111,7 +110,7 @@ for r in db_ro.transcript_segments.aggregate([{'\$group': {'_id': '\$recording',
 
 ## Step 1 — Add a recording
 
-**What you're doing:** getting a recording to work on. With the course sample you also build the one-hour test recording and the short video used in Step 10. Faster-whisper (for speech-to-text) and ffmpeg (for audio/video conversion) are already installed in the Docker container.**
+**What you're doing:** getting a recording to work on. With the course sample you also build the one-hour test recording and the short video used in Step 10. Faster-whisper (for speech-to-text) and ffmpeg (for audio/video conversion) are already installed in the Docker container.
 
 Make the folder for recordings:
 
@@ -357,7 +356,7 @@ def label_speakers(recording, chunk=150, model=HAIKU, max_tokens=4096):
 ```
 
 - Passing `known` speakers from chunk to chunk keeps names consistent across a long recording.
-- It prints one line per part sent to Claude, with the time range it covers; a one-hour recording is usually 5–8 parts (150 segments each; the course sample has about 1,100 segments, so 8 parts).
+- It prints one line per part sent to Claude, with the time range it covers; a one-hour recording is usually 5–9 parts (150 segments each; the course sample has about 1,300 segments, so 9 parts).
 - `max_tokens=4096`: each label is about 10–15 output tokens (`{"i": 42, "speaker": "Project Manager"}`), so 150 segments need up to about 2,300. The course default of 512 cuts the reply off after about 40 segments. `max_tokens` is only a ceiling: you pay for the tokens Claude actually writes, not the limit.
 - If the reply is cut off anyway, the function stops with `RuntimeError: speaker labels cut off at max_tokens=…` instead of saving half the labels. Call it with a higher limit (`label_speakers('test-clip', max_tokens=8192)`) or smaller parts (`chunk=100`); rerunning is safe because each label overwrites the last.
 
@@ -370,7 +369,7 @@ for s in db_ro.transcript_segments.find({'recording': 'test-clip'}).sort('i').li
     print(fmt_ts(s['start_s']), s['speaker'], '-', s['text'])"
 ```
 
-**Check:** prints `speakers: part 1/1 (00:00:04-00:02:56)` (or close to it: the times are the clip's first and last segments) and `speakers: done, N found`, then the list of speakers and the first segments with sensible speaker names. With the course sample the list has the four people who introduce themselves, `Laura`, `David`, `Andrew` and `Greg`, plus one or two `Speaker N` for lines Claude couldn't place. Listen to the clip and note any wrong labels.
+**Check:** prints `speakers: part 1/1 (00:00:04-00:02:56)` (or close to it: the times are the clip's first and last segments) and `speakers: done, N found`, then the list of speakers and the first segments with sensible speaker names. With the course sample the list has the four people who introduce themselves, `Laura`, `David`, `Andrew` and `Craig` (Whisper also hears that last name as Greg), plus one to three `Speaker N` for lines Claude couldn't place. Listen to the clip and note any wrong labels.
 
 ## Step 6 — Add `analyze_audio()` and analyze the clip
 
@@ -502,7 +501,7 @@ time python m05_process.py data/m5/q3-call.mp3
 
 Transcription of an hour on CPU can take 10–30 minutes with `small`. Let it run: under `1/5` the ffmpeg line counts up to `time=00:59:…`, under `2/5` the Whisper line counts up to `100%`, then steps 3/5 and 4/5 print one line per part. If a line stops moving for several minutes, press Ctrl+C (never Ctrl+Z) and rerun; a finished transcript is never redone.
 
-**Check:** prints `5/5 wrote data/m5/q3-call-notes.md`, then `time`'s summary of how long it took. With the course sample, 3/5 shows about 8 speaker parts (about 1,100 segments, 150 per part) and 4/5 shows analysis parts `1/6` to `6/6`.
+**Check:** prints `5/5 wrote data/m5/q3-call-notes.md`, then `time`'s summary of how long it took. With the course sample, 3/5 shows 9 speaker parts (about 1,300 segments, 150 per part) and 4/5 shows analysis parts `1/6` to `6/6`.
 
 Look at the notes:
 
@@ -510,7 +509,7 @@ Look at the notes:
 cat data/m5/q3-call-notes.md
 ```
 
-**Check:** a summary, action items with owners and times, and key moments. With the course sample the key moments start with the project kick-off and the team introductions at about `00:01:12`.
+**Check:** a summary, action items with owners and times, and key moments. With the course sample the key moments start with the project kick-off and the team introductions at about `00:01:12`. Times from the first ten minutes can come back without the hours, as `01:12`; the command below accepts both forms. Some owners are a role (`Industrial Designer`) or unknown rather than a name, which is why you check a few against the recording.
 
 Now confirm three of the timestamps. This prints what was said in the minute from one time (replace `00:01:12` with a time from your notes, and run it three times):
 
@@ -590,7 +589,7 @@ print(f"sending {len(frames)} frames and {transcript.count(chr(10)) + bool(trans
       f"({fmt_ts(start)}-{fmt_ts(end)}) to Claude…", flush=True)
 print(ask_image(frames, "These frames come from this part of a video, in order. "
                 "Using both the frames and the transcript, describe what is shown and said, "
-                f"with timestamps.\n<transcript>\n{transcript}\n</transcript>", max_side=1024))
+                f"with timestamps.\n<transcript>\n{transcript}\n</transcript>", max_side=1024, module="m5"))
 ```
 
 Ask about the window from 1:00 to 3:00 (the two numbers are seconds):
