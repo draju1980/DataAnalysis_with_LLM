@@ -3,7 +3,7 @@
 [← Module 1](../module-01-claude-api-fundamentals/README.md) · [Syllabus](../README.md) · [Next: Module 3 →](../module-03-images/README.md)
 
 **You start with:** Module 1 done — `ask()`, `tool_input()`, `cost_of()`, `log_call()` in `lib_claude_multimodal.py`.
-**You finish with:** `classify()`; a hand-labeled test set in MongoDB; an evaluation script you can rerun after any prompt change; a comparison of two prompt versions; and 500 texts classified with the Batches API at half price.
+**You finish with:** `classify()`; a hand-labeled test set in MongoDB; an evaluation script you can rerun after any prompt change; a comparison of two prompt versions; and all 600 texts classified with the Batches API at half price.
 
 **What this lab is about.** You turn Claude into a text classifier that sorts 600 product reviews into fixed labels such as `positive`, `negative` and `neutral`. Before trusting it, you label 100 reviews yourself and measure how often Claude agrees, so every prompt change is judged by a number rather than by eye. Finally you run all 600 through the Batches API, which costs half as much when you can wait for results. This measure-then-scale habit is what you'll reuse for images, PDFs and audio in later modules.
 

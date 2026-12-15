@@ -1285,7 +1285,7 @@ def run_with_tools(history, tools, handlers, *, module, model=HAIKU, system=None
 <h1 id="m2-module-2--text-analysis-1-week" data-md="Module 2 — Text analysis (1 week)">Module 2 — Text analysis (1 week)</h1>
 <p><a href="#module-1">← Module 1</a> · <a href="#intro">Syllabus</a> · <a href="#module-3">Next: Module 3 →</a></p>
 <p><strong>You start with:</strong> Module 1 done — <code>ask()</code>, <code>tool_input()</code>, <code>cost_of()</code>, <code>log_call()</code> in <code>lib_claude_multimodal.py</code>.<br />
-<strong>You finish with:</strong> <code>classify()</code>; a hand-labeled test set in MongoDB; an evaluation script you can rerun after any prompt change; a comparison of two prompt versions; and 500 texts classified with the Batches API at half price.</p>
+<strong>You finish with:</strong> <code>classify()</code>; a hand-labeled test set in MongoDB; an evaluation script you can rerun after any prompt change; a comparison of two prompt versions; and all 600 texts classified with the Batches API at half price.</p>
 <p><strong>What this lab is about.</strong> You turn Claude into a text classifier that sorts 600 product reviews into fixed labels such as <code>positive</code>, <code>negative</code> and <code>neutral</code>. Before trusting it, you label 100 reviews yourself and measure how often Claude agrees, so every prompt change is judged by a number rather than by eye. Finally you run all 600 through the Batches API, which costs half as much when you can wait for results. This measure-then-scale habit is what you'll reuse for images, PDFs and audio in later modules.</p>
 <h2 id="m2-key-ideas-read-once" data-md="Key ideas (read once)">Key ideas (read once)</h2>
 <ul>
